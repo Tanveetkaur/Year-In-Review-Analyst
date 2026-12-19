@@ -23,7 +23,8 @@ const csp = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  serverExternalPackages: ["mammoth", "unpdf"],
+  output: "standalone",
+  serverExternalPackages: ["mammoth", "unpdf", "@google-cloud/secret-manager"],
   async headers() {
     return [
       {

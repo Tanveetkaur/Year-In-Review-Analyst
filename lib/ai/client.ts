@@ -10,6 +10,7 @@ import {
   resolveModelCandidates,
   type ClassifiedGeminiError,
 } from "./quota";
+import { getGeminiApiKey } from "./secrets";
 
 const MAX_RPM_RETRIES = 2;
 const CACHE_TTL_MS = 5 * 60_000;
@@ -18,18 +19,6 @@ const CACHE_MAX_ENTRIES = 30;
 const responseCache = new Map<string, { value: unknown; expiresAt: number }>();
 let warnedDeprecatedModel: string | null = null;
 
-function getApiKey(): string {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) {
-    throw new AppError(
-      "missing_api_key",
-      "GEMINI_API_KEY is missing on the server. Add it to .env.local and restart the server.",
-      503,
-    );
-  }
-  return key;
-}
-
 export function getModelName(): string {
   return resolveModelCandidates(process.env.GEMINI_MODEL).candidates[0] ?? PRIMARY_GEMINI_MODEL;
 }
@@ -37,8 +26,8 @@ export function getModelName(): string {
 let cachedClient: GoogleGenAI | null = null;
 let cachedKey: string | null = null;
 
-function getClient(): GoogleGenAI {
-  const apiKey = getApiKey();
+async function getClient(): Promise<GoogleGenAI> {
+  const apiKey = await getGeminiApiKey();
   if (!cachedClient || cachedKey !== apiKey) {
     cachedClient = new GoogleGenAI({ apiKey });
     cachedKey = apiKey;
@@ -111,7 +100,7 @@ export interface StructuredCallOptions<S extends ZodTypeAny> {
 export async function generateStructuredJson<S extends ZodTypeAny>(
   opts: StructuredCallOptions<S>,
 ): Promise<z.output<S>> {
-  const ai = getClient();
+  const ai = await getClient();
   const { candidates, ignoredDeprecated } = resolveModelCandidates(process.env.GEMINI_MODEL);
 
   if (ignoredDeprecated && warnedDeprecatedModel !== ignoredDeprecated) {
